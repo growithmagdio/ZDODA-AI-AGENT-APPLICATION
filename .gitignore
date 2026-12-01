@@ -47,3 +47,4 @@ apps/web/public/zdoda-widget.js
 apps/web/public/zdoda-voice.js
 
 apps/functions/dist-vercel/
+apps/voice/secrets.env

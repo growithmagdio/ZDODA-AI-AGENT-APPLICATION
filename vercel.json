@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npx -y pnpm@12.15.0 install --frozen-lockfile && npx -y pnpm@12.15.0 --filter @zdoda/functions build:vercel",
-  "buildCommand": "npx -y pnpm@12.15.0 --filter @zdoda/web build",
+  "buildCommand": "npx -y pnpm@12.15.0 --filter @zdoda/web build && node apps/functions/scripts/sync-firestore.mjs",
   "outputDirectory": "apps/web/dist",
   "rewrites": [
     {

@@ -20,7 +20,24 @@ python -m zdoda_voice.agent download-files
 python -m zdoda_voice.agent dev
 ```
 
-## Deploy (Google Cloud Run, same project as Firebase)
+## Deploy free on LiveKit Cloud (recommended)
+
+LiveKit Cloud's free **Build** plan hosts one agent with 1,000 agent minutes a month — no card needed.
+LiveKit injects `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` itself.
+
+1. Install the LiveKit CLI (Windows: `winget install LiveKit.LiveKitCLI`, Mac: `brew install livekit-cli`) → `lk cloud auth`.
+2. Create `apps/voice/secrets.env` (never commit it):
+   ```
+   ZDODA_API_URL=https://zdoda-ai-agent-application.vercel.app
+   VOICE_WORKER_SECRET=<same value as in Vercel>
+   DEEPGRAM_API_KEY=...
+   ELEVEN_API_KEY=...        # or CARTESIA_API_KEY
+   GEMINI_API_KEY=...        # or ANTHROPIC_API_KEY / OPENAI_API_KEY
+   ```
+3. `cd apps/voice && lk agent create --secrets-file=secrets.env` (first time; builds from the Dockerfile).
+4. Later updates: `lk agent deploy`. Change keys: `lk agent update-secrets --secrets-file=secrets.env --overwrite`.
+
+## Deploy on Google Cloud Run (paid, Firebase Blaze setup)
 
 ```bash
 gcloud run deploy zdoda-voice --source apps/voice --region us-central1 \

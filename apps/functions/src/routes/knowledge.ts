@@ -18,7 +18,8 @@ import { background } from '../lib/background.js';
 export const knowledgeRouter = Router();
 
 const DOC_LIMITS: Record<string, number> = { starter: 20, pro: 250 };
-const MAX_UPLOAD = 20 * 1024 * 1024;
+// Vercel Functions accept request bodies up to 4.5 MB, so uploads are capped lower there.
+const MAX_UPLOAD = (process.env.VERCEL ? 4 : 20) * 1024 * 1024;
 
 /** Inline/background modes run ingestion in this process. Trigger mode relies on the Firestore trigger (Blaze). */
 function schedule(ws: string, id: string) {
@@ -41,7 +42,7 @@ knowledgeRouter.get(
       const { text, items: faq, ...rest } = d.data();
       return serialize({ id: d.id, ...rest, faqCount: faq?.length, textLength: text?.length });
     });
-    res.json({ items, embedding: embeddingInfo() });
+    res.json({ items, embedding: embeddingInfo(), maxUploadMb: MAX_UPLOAD / 1024 / 1024 });
   })
 );
 
