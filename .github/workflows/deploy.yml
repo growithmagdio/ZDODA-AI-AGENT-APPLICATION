@@ -1,9 +1,8 @@
 name: Deploy to Firebase
 
-# Runs on every push to main, or manually from the Actions tab ("Run workflow").
+# Paid setup only (Firebase Blaze plan). The free setup deploys on Vercel instead — see docs/FREE_SETUP.md.
+# Run it manually from the Actions tab ("Run workflow").
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

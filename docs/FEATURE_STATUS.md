@@ -8,7 +8,9 @@ Honesty contract (Rule 01): the UI shows exactly one of these states for every c
 - **Setup required** — code exists, configuration missing.
 - **Coming soon** — not built yet; never clickable as if it works.
 
-_Last updated: 2026-11-17 (full plan, branch `feat/full-plan`)._
+_Last updated: 2026-12-01 (free hosting option, branch `feat/free-stack`)._
+
+Hosting: **Free** — Vercel (web + API) + Firebase Spark + Supabase Storage + LiveKit Cloud Build (docs/FREE_SETUP.md), or **Paid** — Firebase Blaze + Cloud Run (docs/CREDENTIALS.md). Same features on both; scheduled jobs use cron endpoints on the free setup.
 
 | Area | Feature | Status | Provider / notes |
 |---|---|---|---|

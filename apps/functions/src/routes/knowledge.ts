@@ -13,15 +13,17 @@ import { retrieve } from '../rag/retrieve.js';
 import { SUPPORTED_UPLOAD_EXT, assertPublicUrl } from '../rag/extract.js';
 import { embeddingInfo } from '../providers/embeddings.js';
 import { audit, clip } from '../lib/util.js';
+import { background } from '../lib/background.js';
 
 export const knowledgeRouter = Router();
 
 const DOC_LIMITS: Record<string, number> = { starter: 20, pro: 250 };
-const MAX_UPLOAD = 20 * 1024 * 1024;
+// Vercel Functions accept request bodies up to 4.5 MB, so uploads are capped lower there.
+const MAX_UPLOAD = (process.env.VERCEL ? 4 : 20) * 1024 * 1024;
 
-/** Inline mode runs ingestion in-process (local dev). Trigger mode relies on the Firestore onCreate trigger. */
+/** Inline/background modes run ingestion in this process. Trigger mode relies on the Firestore trigger (Blaze). */
 function schedule(ws: string, id: string) {
-  if (config.ingestMode === 'inline') void processSource(ws, id);
+  if (config.ingestMode !== 'trigger') background(() => processSource(ws, id));
 }
 
 async function assertDocLimit(ws: string, plan: string) {
@@ -40,7 +42,7 @@ knowledgeRouter.get(
       const { text, items: faq, ...rest } = d.data();
       return serialize({ id: d.id, ...rest, faqCount: faq?.length, textLength: text?.length });
     });
-    res.json({ items, embedding: embeddingInfo() });
+    res.json({ items, embedding: embeddingInfo(), maxUploadMb: MAX_UPLOAD / 1024 / 1024 });
   })
 );
 
@@ -194,5 +196,6 @@ export async function runKnowledgeResync() {
     if (config.ingestMode === 'inline') await processSource(d.ref.parent.parent!.id, d.id);
     queued++;
   }
+  // Background mode: the per-minute cron sweep (processQueuedSources) indexes them within its time budget.
   return { queued };
 }

@@ -68,8 +68,18 @@ export const config = {
   get trialDays() {
     return Number(env('TRIAL_DAYS', '14')) || 14;
   },
-  get ingestMode(): 'inline' | 'trigger' {
-    return env('INGEST_MODE', 'inline') === 'trigger' ? 'trigger' : 'inline';
+  /**
+   * inline     → start right away in this process (local dev / tests)
+   * background → start after the response (Vercel waitUntil) + cron sweep picks up anything unfinished
+   * trigger    → Firestore trigger (Firebase Cloud Functions, Blaze plan)
+   */
+  get ingestMode(): 'inline' | 'trigger' | 'background' {
+    const m = env('INGEST_MODE', process.env.VERCEL ? 'background' : 'inline');
+    return m === 'trigger' || m === 'background' ? m : 'inline';
+  },
+  /** Shared secret for /api/v1/cron/* (Vercel Cron sends it as a Bearer token; cron-job.org via header or ?secret=). */
+  get cronSecret() {
+    return env('CRON_SECRET');
   },
   get maxSitemapPages() {
     return Number(env('MAX_SITEMAP_PAGES', '50')) || 50;
@@ -100,6 +110,17 @@ export const config = {
   },
   get recordingGcpCredentials() {
     return env('RECORDING_GCP_CREDENTIALS');
+  },
+  /** Free option: call recordings go to Supabase Storage through its S3-compatible endpoint. */
+  get supabaseS3() {
+    const url = env('SUPABASE_URL').replace(/\/$/, '');
+    const accessKey = env('SUPABASE_S3_ACCESS_KEY_ID');
+    const secret = env('SUPABASE_S3_SECRET_ACCESS_KEY');
+    if (!url || !accessKey || !secret) return null;
+    return { endpoint: `${url}/storage/v1/s3`, region: env('SUPABASE_S3_REGION', 'us-east-1'), accessKey, secret, bucket: env('SUPABASE_RECORDINGS_BUCKET', 'zdoda-recordings') };
+  },
+  get recordingEnabled() {
+    return Boolean(this.supabaseS3 || (this.recordingBucket && this.recordingGcpCredentials));
   },
   // ---- Telephony (Twilio) ----------------------------------------------------
   get twilioSid() {

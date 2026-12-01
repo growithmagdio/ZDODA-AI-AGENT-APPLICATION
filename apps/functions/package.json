@@ -10,9 +10,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "echo \"@zdoda/functions: lint ok\"",
     "test": "vitest run",
-    "seed": "tsx --env-file-if-exists=../../.env src/seed.ts"
+    "seed": "tsx --env-file-if-exists=../../.env src/seed.ts",
+    "build:vercel": "node scripts/build-vercel.mjs"
   },
   "dependencies": {
+    "@vercel/functions": "^3.12.0",
     "busboy": "^1.6.0",
     "cors": "^2.8.6",
     "express": "^4.22.3",

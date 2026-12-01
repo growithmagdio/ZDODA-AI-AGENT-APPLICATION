@@ -86,12 +86,39 @@ export async function processSource(ws: string, sourceId: string): Promise<void>
       pageCount,
       embeddingModel: info.model,
       error: null,
+      sweepAttempts: 0,
       updatedAt: FieldValue.serverTimestamp(),
     });
   } catch (err: any) {
     console.error('[ingest] failed', ws, sourceId, err);
     await ref.update({ status: 'failed', error: clip(String(err?.message || err), 300), updatedAt: FieldValue.serverTimestamp() });
   }
+}
+
+/**
+ * Cron sweep for hosts without Firestore triggers (Vercel): indexes sources that are still queued,
+ * and retries ones stuck in "processing" (e.g. the function hit its time limit). Stops before the time budget runs out.
+ */
+export async function processQueuedSources(budgetMs = 240_000) {
+  const started = Date.now();
+  const snap = await db().collectionGroup('knowledgeSources').where('status', 'in', ['queued', 'processing']).limit(25).get();
+  let processed = 0;
+  for (const d of snap.docs) {
+    if (Date.now() - started > budgetMs) break;
+    const updated = d.get('updatedAt')?.toMillis?.() || 0;
+    const age = Date.now() - updated;
+    // Give the request that queued it a head start; treat "processing" as stuck after 10 minutes.
+    if (d.get('status') === 'queued' ? age < 90_000 : age < 600_000) continue;
+    const attempts = Number(d.get('sweepAttempts') || 0);
+    if (attempts >= 3) {
+      await d.ref.update({ status: 'failed', error: 'Indexing timed out. Try a smaller site or file.', updatedAt: FieldValue.serverTimestamp() });
+      continue;
+    }
+    await d.ref.update({ sweepAttempts: attempts + 1 });
+    await processSource(d.ref.parent.parent!.id, d.id);
+    processed++;
+  }
+  return { processed };
 }
 
 export async function deleteSource(ws: string, sourceId: string) {

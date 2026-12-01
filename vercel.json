@@ -1,16 +1,66 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npx -y pnpm@12.15.0 install --frozen-lockfile",
-  "buildCommand": "npx -y pnpm@12.15.0 --filter @zdoda/web build",
+  "installCommand": "npx -y pnpm@12.15.0 install --frozen-lockfile && npx -y pnpm@12.15.0 --filter @zdoda/functions build:vercel",
+  "buildCommand": "npx -y pnpm@12.15.0 --filter @zdoda/web build && node apps/functions/scripts/sync-firestore.mjs",
   "outputDirectory": "apps/web/dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://us-central1-zdoda-ai-agent.cloudfunctions.net/api/api/:path*" },
-    { "source": "/((?!assets/|zdoda-widget.js|zdoda-voice.js|manifest.json).*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api?__p=:path*"
+    },
+    {
+      "source": "/((?!assets/|zdoda-widget.js|zdoda-voice.js|manifest.json).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
-    { "source": "/zdoda-widget.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }, { "key": "Access-Control-Allow-Origin", "value": "*" }] },
-    { "source": "/zdoda-voice.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }, { "key": "Access-Control-Allow-Origin", "value": "*" }] },
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+    {
+      "source": "/zdoda-widget.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/zdoda-voice.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 300,
+      "includeFiles": "apps/functions/dist-vercel/**"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/v1/cron/daily",
+      "schedule": "30 21 * * *"
+    }
   ]
 }

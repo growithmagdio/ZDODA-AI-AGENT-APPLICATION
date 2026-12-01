@@ -55,13 +55,16 @@ pnpm --filter @zdoda/functions test
 pnpm typecheck
 ```
 
-## Host the frontend on Vercel (optional)
+## Free hosting (Vercel + Firebase Spark + Supabase) — recommended to start
 
-`vercel.json` builds `apps/web` and forwards `/api/*` to the Firebase function (`us-central1-zdoda-ai-agent`). Import the repo at vercel.com/new, add the `VITE_FIREBASE_*` environment variables, and deploy. The backend still runs on Firebase (deploy it with the workflow below); set `WEB_APP_URL` / `CORS_ALLOWED_ORIGINS` / `APP_URL` to your Vercel domain.
+One Vercel project serves the website **and** the API (`api/index.mjs` → the same Express app, bundled during install).
+Firebase stays on the free Spark plan (Auth + Firestore), files go to Supabase Storage, scheduled jobs are HTTP endpoints
+(`/api/v1/cron/minute`, `/api/v1/cron/daily`) called by cron-job.org and Vercel Cron, and the voice worker runs on LiveKit Cloud's free plan.
+The Vercel build also deploys the Firestore rules and indexes. Step-by-step: **docs/FREE_SETUP.md**.
 
-## Deploy automatically (GitHub Actions)
+## Deploy to Firebase Blaze (paid, GitHub Actions)
 
-`.github/workflows/deploy.yml` tests and deploys to Firebase on every push to `main` (or run it from the Actions tab). Add these repo secrets (Settings → Secrets and variables → Actions):
+`.github/workflows/deploy.yml` tests and deploys to Firebase when you run it from the Actions tab. Add these repo secrets (Settings → Secrets and variables → Actions):
 
 The full list of secrets (required and optional) is in **docs/CREDENTIALS.md**. Only `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID` and `ENCRYPTION_KEY` are required; everything else switches a feature from demo to live. When the LiveKit, Deepgram and voice-worker secrets exist, the workflow also deploys the voice worker to Cloud Run.
 

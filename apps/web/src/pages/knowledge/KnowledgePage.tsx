@@ -13,7 +13,7 @@ type AddKind = 'url' | 'sitemap' | 'file' | 'text' | 'faq';
 const KINDS: { kind: AddKind; title: string; desc: string; icon: React.ReactNode }[] = [
   { kind: 'sitemap', title: 'Whole website', desc: 'Reads your sitemap or crawls your pages', icon: <Network className="w-5 h-5" /> },
   { kind: 'url', title: 'Single page', desc: 'One web page, e.g. your pricing page', icon: <Globe className="w-5 h-5" /> },
-  { kind: 'file', title: 'Upload a file', desc: 'PDF, Word, TXT, Markdown or CSV (20 MB)', icon: <FileUp className="w-5 h-5" /> },
+  { kind: 'file', title: 'Upload a file', desc: 'PDF, Word, TXT, Markdown or CSV', icon: <FileUp className="w-5 h-5" /> },
   { kind: 'faq', title: 'FAQ', desc: 'Questions and answers you write', icon: <MessagesSquare className="w-5 h-5" /> },
   { kind: 'text', title: 'Text', desc: 'Paste policies, hours, anything', icon: <FileText className="w-5 h-5" /> },
 ];
@@ -29,6 +29,7 @@ const TYPE_ICON: Record<KnowledgeSourceType, React.ReactNode> = {
 interface ListResponse {
   items: (KnowledgeSourceDTO & { faqCount?: number })[];
   embedding: { provider: string; model: string; live: boolean };
+  maxUploadMb?: number;
 }
 
 export const KnowledgePage: React.FC = () => {
@@ -144,7 +145,7 @@ export const KnowledgePage: React.FC = () => {
         <RetrievalTester />
       </div>
 
-      <AddSourceSheet kind={adding} onClose={() => setAdding(null)} onAdded={() => toast('Added — indexing now', { description: 'Your agent can use it as soon as it shows Ready.' })} />
+      <AddSourceSheet maxUploadMb={q.data?.maxUploadMb} kind={adding} onClose={() => setAdding(null)} onAdded={() => toast('Added — indexing now', { description: 'Your agent can use it as soon as it shows Ready.' })} />
       <SourceSheet id={viewing} onClose={() => setViewing(null)} />
     </Page>
   );
@@ -167,7 +168,7 @@ const SourceStatus: React.FC<{ s: KnowledgeSourceDTO }> = ({ s }) => {
   );
 };
 
-const AddSourceSheet: React.FC<{ kind: AddKind | null; onClose: () => void; onAdded: () => void }> = ({ kind, onClose, onAdded }) => {
+const AddSourceSheet: React.FC<{ kind: AddKind | null; onClose: () => void; onAdded: () => void; maxUploadMb?: number }> = ({ kind, onClose, onAdded, maxUploadMb = 20 }) => {
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
   const [text, setText] = useState('');
@@ -201,8 +202,9 @@ const AddSourceSheet: React.FC<{ kind: AddKind | null; onClose: () => void; onAd
     }
   );
 
+  const tooBig = Boolean(file && file.size > maxUploadMb * 1024 * 1024);
   const valid =
-    kind === 'file' ? Boolean(file) : kind === 'url' || kind === 'sitemap' ? url.trim().length > 3 : kind === 'text' ? name.trim() && text.trim().length > 10 : faq.some((f) => f.q.trim() && f.a.trim());
+    kind === 'file' ? Boolean(file) && !tooBig : kind === 'url' || kind === 'sitemap' ? url.trim().length > 3 : kind === 'text' ? name.trim() && text.trim().length > 10 : faq.some((f) => f.q.trim() && f.a.trim());
   const meta = KINDS.find((k) => k.kind === kind);
 
   return (
@@ -248,7 +250,8 @@ const AddSourceSheet: React.FC<{ kind: AddKind | null; onClose: () => void; onAd
           >
             <FileUp className="w-7 h-7 mx-auto text-[var(--accent)] mb-2" />
             <p className="text-[14px] font-semibold text-[var(--ink)]">{file ? file.name : 'Choose a file or drop it here'}</p>
-            <p className="text-[12px] text-[var(--ink-3)]">{file ? `${(file.size / 1024).toFixed(0)} KB` : 'PDF, DOCX, TXT, MD, CSV, HTML · max 20 MB'}</p>
+            <p className="text-[12px] text-[var(--ink-3)]">{file ? `${(file.size / 1024).toFixed(0)} KB` : `PDF, DOCX, TXT, MD, CSV, HTML · max ${maxUploadMb} MB`}</p>
+            {tooBig && <p className="text-[12px] text-[var(--danger,#d93025)] mt-1">This file is over {maxUploadMb} MB. Split it or upload a smaller version.</p>}
             <input ref={fileRef} type="file" hidden accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.htm,.tsv" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </button>
         )}
