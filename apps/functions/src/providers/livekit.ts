@@ -1,4 +1,4 @@
-import { AccessToken, RoomAgentDispatch, RoomConfiguration, RoomServiceClient, SipClient, EgressClient, EncodedFileOutput, GCPUpload, EncodedFileType, WebhookReceiver } from 'livekit-server-sdk';
+import { AccessToken, RoomAgentDispatch, RoomConfiguration, RoomServiceClient, SipClient, EgressClient, EncodedFileOutput, GCPUpload, EncodedFileType, WebhookReceiver, S3Upload } from 'livekit-server-sdk';
 import { config } from '../config.js';
 
 export const livekitConfigured = () => Boolean(config.livekitUrl && config.livekitApiKey && config.livekitApiSecret);
@@ -37,14 +37,25 @@ export async function createWebCallToken(meta: CallMetadata, identity: string, t
   return { serverUrl: config.livekitUrl, room, token: await at.toJwt() };
 }
 
-/** Starts an audio-only recording of the room to Google Cloud Storage (optional). */
+/** Starts an audio-only recording of the room to Supabase Storage (free) or Google Cloud Storage (optional). */
 export async function startRecording(room: string, path: string): Promise<string | null> {
-  if (!config.recordingBucket || !config.recordingGcpCredentials) return null;
-  const output = new EncodedFileOutput({
-    fileType: EncodedFileType.OGG,
-    filepath: path,
-    output: { case: 'gcp', value: new GCPUpload({ bucket: config.recordingBucket, credentials: config.recordingGcpCredentials }) },
-  });
+  const s3 = config.supabaseS3;
+  let output: EncodedFileOutput;
+  if (s3) {
+    const { SupabaseBucket } = await import('../lib/supabase-bucket.js');
+    await new SupabaseBucket(s3.bucket, false).ensureExists();
+    output = new EncodedFileOutput({
+      fileType: EncodedFileType.OGG,
+      filepath: path,
+      output: { case: 's3', value: new S3Upload({ accessKey: s3.accessKey, secret: s3.secret, region: s3.region, endpoint: s3.endpoint, bucket: s3.bucket, forcePathStyle: true }) },
+    });
+  } else if (config.recordingBucket && config.recordingGcpCredentials) {
+    output = new EncodedFileOutput({
+      fileType: EncodedFileType.OGG,
+      filepath: path,
+      output: { case: 'gcp', value: new GCPUpload({ bucket: config.recordingBucket, credentials: config.recordingGcpCredentials }) },
+    });
+  } else return null;
   const info = await egressClient().startRoomCompositeEgress(room, { file: output }, { audioOnly: true });
   return info.egressId;
 }

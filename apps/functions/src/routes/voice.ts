@@ -35,7 +35,7 @@ export async function voiceStatus() {
     livekit: livekitConfigured(),
     telephony: twilioConfigured(),
     phoneReady: Boolean(livekitConfigured() && twilioConfigured() && tel),
-    recording: Boolean(config.recordingBucket && config.recordingGcpCredentials),
+    recording: config.recordingEnabled,
     workerSecret: Boolean(config.voiceWorkerSecret),
   };
 }
@@ -209,7 +209,12 @@ callsRouter.get(
   h(async (req, res) => {
     const conv = await paths.conversations(req.ws!.workspaceId).doc(req.params.id).get();
     const path = conv.get('recordingPath');
-    if (!conv.exists || !path || !config.recordingBucket) throw notFound('Recording');
+    if (!conv.exists || !path || !config.recordingEnabled) throw notFound('Recording');
+    const s3 = config.supabaseS3;
+    if (s3) {
+      const { SupabaseBucket } = await import('../lib/supabase-bucket.js');
+      return res.json({ url: await new SupabaseBucket(s3.bucket, false).signedUrl(path, 900) });
+    }
     const [url] = await getStorage().bucket(config.recordingBucket).file(path).getSignedUrl({ action: 'read', expires: Date.now() + 15 * 60_000 });
     res.json({ url });
   })

@@ -23,6 +23,7 @@ import { campaignsRouter } from './routes/campaigns.js';
 import { adminRouter } from './routes/admin.js';
 import { agencyRouter } from './routes/agency.js';
 import { apiKeysRouter, restApiRouter } from './routes/apikeys.js';
+import { cronRouter } from './routes/cron.js';
 
 export function createApp(): Express {
   const app = express();
@@ -69,6 +70,8 @@ export function createApp(): Express {
   v1.use('/oauth', oauthRouter);
   // Voice worker (server-to-server, shared secret)
   v1.use('/voice-worker', requireVoiceWorker, voiceWorkerRouter);
+  // Scheduled jobs (free setup: Vercel Cron + cron-job.org call these)
+  v1.use('/cron', cronRouter);
   // Public REST API for customers (API keys)
   v1.use('/rest', cors({ origin: true, credentials: false }), restApiRouter);
 
